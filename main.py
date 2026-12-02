@@ -276,8 +276,8 @@ async def send_session(event):
 
 # ============================================================
 # CHIKO AUTOMATIONS
-# .chiko      -> کار و چیکو پروفیت
-# .stopchiko  -> توقف هر دو
+# .chiko      -> کار، پروفیت، ماشین
+# .stopchiko  -> توقف همه
 # .jag        -> هر ساعت دو پیام
 # .stopjag    -> توقف
 # ============================================================
@@ -287,12 +287,15 @@ import random
 
 chiko_tasks = {}
 jag_tasks = {}
-
+chiko_tenfold_next = {}  # برای تشخیص پیام ده‌برابری
 
 async def send_and_delete(chat_id, text):
-    """ارسال پیام و حذف همان پیام پس از یک ثانیه."""
+    """ارسال پیام با تایپ انسانی و حذف با تاخیر تصادفی."""
+    async with client.action(chat_id, 'typing'):
+        await asyncio.sleep(random.uniform(2.0, 4.0))
+
     message = await client.send_message(chat_id, text)
-    await asyncio.sleep(1)
+    await asyncio.sleep(random.uniform(1.5, 3.5))
 
     try:
         await message.delete()
@@ -300,7 +303,6 @@ async def send_and_delete(chat_id, text):
         print("[AUTO DELETE ERROR]", error)
 
     return message
-
 
 async def wait_for_panel(chat_id, reply_to_id, timeout=20):
     """پیدا کردن پنل ربات که در پاسخ به پیام ما ارسال شده."""
@@ -311,17 +313,14 @@ async def wait_for_panel(chat_id, reply_to_id, timeout=20):
                 and message.buttons
             ):
                 return message
-
         await asyncio.sleep(1)
 
     print("[CHIKO] پنل پیدا نشد.")
     return None
 
-
 async def click_random_button(message):
-    """انتخاب تصادفی یکی از دکمه‌های پنل."""
+    """انتخاب تصادفی یکی از دکمه‌های پنل با تاخیر انسانی ۵ تا ۱۰ ثانیه."""
     buttons = []
-
     for row_index, row in enumerate(message.buttons or []):
         for col_index, button in enumerate(row):
             if getattr(button, "text", None):
@@ -332,6 +331,11 @@ async def click_random_button(message):
 
     row_index, col_index = random.choice(buttons)
 
+    # تاخیر ۵ تا ۱۰ ثانیه
+    delay = random.uniform(5.0, 10.0)
+    print(f"[CHIKO] انتظار {delay:.1f} ثانیه برای کلیک...")
+    await asyncio.sleep(delay)
+
     try:
         await message.click(row_index, col_index)
         print("[CHIKO] دکمه انتخاب شد.")
@@ -340,21 +344,20 @@ async def click_random_button(message):
         print("[CHIKO BUTTON ERROR]", error)
         return False
 
-
 # ------------------------------------------------------------
-# CHIKO KAR
-# هر 13 دقیقه
+# CHIKO KAR (هر ۱۳ دقیقه + جبران ده‌برابری)
 # ------------------------------------------------------------
 
 async def run_chiko_kar(chat_id):
     try:
+        async with client.action(chat_id, 'typing'):
+            await asyncio.sleep(random.uniform(2.0, 4.0))
+            
         sent = await client.send_message(chat_id, "چیکو کار")
-
-        # پنل را قبل از حذف پیام اصلی پیدا می‌کنیم
         panel = await wait_for_panel(chat_id, sent.id)
 
-        # پیام خودمان یک ثانیه پس از ارسال حذف شود
-        await asyncio.sleep(max(0, 1))
+        # حذف پیام خودمان بعد از ۱.۵ تا ۳.۵ ثانیه
+        await asyncio.sleep(random.uniform(1.5, 3.5))
         try:
             await sent.delete()
         except Exception:
@@ -366,10 +369,8 @@ async def run_chiko_kar(chat_id):
     except Exception as error:
         print("[CHIKO KAR ERROR]", error)
 
-
 # ------------------------------------------------------------
-# CHIKO PROFIT
-# هر 1 ساعت
+# CHIKO PROFIT (هر ۱ ساعت)
 # ------------------------------------------------------------
 
 async def run_chiko_profit(chat_id):
@@ -378,9 +379,95 @@ async def run_chiko_profit(chat_id):
     except Exception as error:
         print("[CHIKO PROFIT ERROR]", error)
 
+# ------------------------------------------------------------
+# CHIKO MACHINE (هر ۴ ساعت و ۲ دقیقه)
+# ------------------------------------------------------------
+
+async def run_chiko_machine(chat_id):
+    try:
+        # ۱. تایپ کردن انسانی قبل از ارسال
+        async with client.action(chat_id, 'typing'):
+            await asyncio.sleep(random.uniform(2.0, 4.0))
+
+        sent = await client.send_message(chat_id, "چیکو ماشین")
+        panel = await wait_for_panel(chat_id, sent.id)
+
+        # حذف پیام خودمان
+        await asyncio.sleep(random.uniform(1.5, 3.5))
+        try:
+            await sent.delete()
+        except Exception:
+            pass
+
+        if not panel:
+            print("[CHIKO MACHINE] پنل پیدا نشد.")
+            return
+
+        # ۲. تأخیر انسانی ۵ تا ۱۰ ثانیه قبل از کلیک اول (جمع کن)
+        await asyncio.sleep(random.uniform(5.0, 10.0))
+
+        clicked_collect = False
+        for row in panel.buttons:
+            for button in row:
+                if "جمع کن" in getattr(button, "text", ""):
+                    await button.click()
+                    clicked_collect = True
+                    break
+            if clicked_collect:
+                break
+
+        if not clicked_collect:
+            print("[CHIKO MACHINE] دکمه 'جمع کن' پیدا نشد.")
+            return
+
+        # ۳. کمی صبر می‌کنیم تا ربات پیام جدید (با دکمه قاچاق) رو بفرسته
+        await asyncio.sleep(random.uniform(2.0, 4.0))
+
+        # ۴. دنبال دکمه قاچاق می‌گردیم (توی پیام‌های اخیر)
+        async for msg in client.iter_messages(chat_id, limit=5):
+            if msg.buttons:
+                # تأخیر ۵ تا ۱۰ ثانیه قبل از کلیک دوم (قاچاق)
+                delay = random.uniform(5.0, 10.0)
+                print(f"[CHIKO MACHINE] انتظار {delay:.1f} ثانیه برای کلیک قاچاق...")
+                await asyncio.sleep(delay)
+
+                clicked_traffic = False
+                for row in msg.buttons:
+                    for button in row:
+                        if "قاچاق" in getattr(button, "text", ""):
+                            await button.click()
+                            clicked_traffic = True
+                            break
+                    if clicked_traffic:
+                        break
+
+                # ۵. بررسی دکمه آزادسازی
+                if clicked_traffic:
+                    await asyncio.sleep(random.uniform(2.0, 4.0))
+                    async for new_msg in client.iter_messages(chat_id, limit=3):
+                        if new_msg.buttons:
+                            unlocked = False
+                            for row in new_msg.buttons:
+                                for button in row:
+                                    btn_text = getattr(button, "text", "")
+                                    if "ازادش کن" in btn_text or "آزادش کن" in btn_text:
+                                        # تأخیر ۵ تا ۱۰ ثانیه قبل از کلیک سوم
+                                        await asyncio.sleep(random.uniform(5.0, 10.0))
+                                        await button.click()
+                                        print("[CHIKO MACHINE] ماشین آزاد شد.")
+                                        unlocked = True
+                                        break
+                                if unlocked:
+                                    break
+                            if unlocked:
+                                break
+                break # بعد از پیدا کردن پیام دارای دکمه، از حلقه خارج میشویم
+                
+    except Exception as error:
+        print("[CHIKO MACHINE ERROR]", error)
 
 # ------------------------------------------------------------
-# LOOP MANAGER
+# LOOP MANAGER & DETECTOR
 # ------------------------------------------------------------
 
 async def chiko_loop(chat_id, key, interval, action):
@@ -393,41 +480,70 @@ async def chiko_loop(chat_id, key, interval, action):
             except Exception as error:
                 print(f"[CHIKO {key.upper()} ERROR]", error)
 
-            await asyncio.sleep(interval)
+            # تنظیم زمان انتظار بر اساس وضعیت
+            if key == "kar":
+                if chiko_tenfold_next.get(chat_id, False):
+                    # نوبت ده‌برابری: ۱۴ دقیقه + چند ثانیه تأخیر
+                    wait_time = (14 * 60) + random.uniform(2, 4)
+                    chiko_tenfold_next[chat_id] = False
+                    print(f"[CHIKO] نوبت ده‌برابری، انتظار {wait_time:.1f} ثانیه...")
+                else:
+                    # نوبت عادی: ۱۳ دقیقه + چند ثانیه تأخیر (برای جلوگیری از سوختن نوبت)
+                    wait_time = (13 * 60) + random.uniform(2, 15)
+                    print(f"[CHIKO] نوبت عادی، انتظار {wait_time:.1f} ثانیه...")
+            else:
+                wait_time = interval
+
+            await asyncio.sleep(wait_time)
 
     except asyncio.CancelledError:
         pass
 
+@client.on(events.NewMessage())
+async def detect_chiko_tenfold(event):
+    if event.chat_id not in chiko_tasks or event.out:
+        return
+
+    text = event.raw_text or ""
+    if "بعدی ده برابره" in text or "بعدی ۱۰ برابره" in text or "بعدی 10 برابره" in text:
+        chiko_tenfold_next[event.chat_id] = True
+        print(f"[CHIKO] پیام ده‌برابری شناسایی شد. نوبت بعدی ۱۴ دقیقه.")
+
+# ------------------------------------------------------------
+# CHIKO COMMANDS
+# ------------------------------------------------------------
 
 @client.on(events.NewMessage(outgoing=True, pattern=r"^\.chiko$"))
 async def start_chiko(event):
     chat_id = event.chat_id
-
     existing = chiko_tasks.get(chat_id, {})
+    
     if existing and any(not task.done() for task in existing.values()):
         await event.edit("⚠️ اتوماسیون چیکو از قبل فعال است.")
         return
 
+    chiko_tenfold_next[chat_id] = False
+
     chiko_tasks[chat_id] = {
-        "kar": asyncio.create_task(
-            chiko_loop(chat_id, "kar", 13 * 60, run_chiko_kar)
-        ),
-        "profit": asyncio.create_task(
-            chiko_loop(chat_id, "profit", 60 * 60, run_chiko_profit)
-        ),
+        "kar": asyncio.create_task(chiko_loop(chat_id, "kar", 13 * 60, run_chiko_kar)),
+        "profit": asyncio.create_task(chiko_loop(chat_id, "profit", 60 * 60, run_chiko_profit)),
+        "machine": asyncio.create_task(chiko_loop(chat_id, "machine", (4 * 60 * 60) + 120, run_chiko_machine))
     }
 
     await event.edit(
         "✅ اتوماسیون چیکو فعال شد:\n"
-        "🔹 کار: هر ۱۳ دقیقه\n"
-        "🔹 چیکو پروفیت: هر ۱ ساعت\n\n"
-        "🧹 پیام‌های ارسالی پس از یک ثانیه حذف می‌شوند."
+        "🔹 کار: هر ۱۳ دقیقه (+ چند ثانیه)\n"
+        "🔹 در صورت پیام ده‌برابری: ۱۴ دقیقه\n"
+        "🔹 چیکو پروفیت: هر ۱ ساعت\n"
+        "🔹 ماشین: هر ۴ ساعت و ۲ دقیقه\n"
+        "🖱 تأخیر کلیک‌ها: ۵ تا ۱۰ ثانیه\n\n"
+        "🧹 پیام‌ها با تأخیر تصادفی حذف می‌شوند."
     )
-
 
 @client.on(events.NewMessage(outgoing=True, pattern=r"^\.stopchiko$"))
 async def stop_chiko(event):
     tasks = chiko_tasks.pop(event.chat_id, {})
+    chiko_tenfold_next.pop(event.chat_id, None)
 
     if not tasks:
         await event.edit("❌ اتوماسیون چیکو فعال نیست.")
@@ -436,7 +552,7 @@ async def stop_chiko(event):
     for task in tasks.values():
         task.cancel()
 
-    await event.edit("🛑 اتوماسیون کار و چیکو پروفیت متوقف شدند.")
+    await event.edit("🛑 اتوماسیون کار، پروفیت و ماشین متوقف شدند.")
 
 
 # ------------------------------------------------------------
@@ -483,7 +599,6 @@ async def stop_jag(event):
         await event.edit("🛑 اتوماسیون جق متوقف شد.")
     else:
         await event.edit("❌ اتوماسیون جق فعال نیست.")
-
 # ============================================================
 # TIME PARSER & .SET
 # ============================================================
