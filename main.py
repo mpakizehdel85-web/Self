@@ -577,34 +577,6 @@ async def uptime_bot(event):
 
 meo_tasks = {}
 
-
-async def run_meo_fish(chat_id):
-    """ماهی می‌فرستد و بر اساس افسانه‌ای بودن، دکمه مناسب را می‌زند."""
-    try:
-        sent = await client.send_message(chat_id, "ماهی")
-        panel = await wait_for_new_panel(chat_id, sent.id, timeout=30)
-        if not panel:
-            print("[MEO FISH] پنل پاسخ ماهی پیدا نشد.")
-            return
-
-        content = re.sub(r"[\s\u200c\u200f]+", "", (panel.raw_text or "")).replace("ي", "ی").replace("ك", "ک")
-        if "افسانه‌ای".replace(" ", "") in content or "افسانه ای".replace(" ", "") in content:
-            clicked = await click_button_by_text(panel, ["بندازش تو یخچال", "یخچال"])
-            if not clicked:
-                print("[MEO FISH] دکمه یخچال پیدا نشد.")
-        else:
-            clicked = await click_button_by_text(
-                panel,
-                ["بده پیشی بخوره", "پیشی بخوره", "بده به پیشی", "فروش ماهی"],
-            )
-            if not clicked:
-                print("[MEO FISH] دکمه خوراندن ماهی به پیشی پیدا نشد.")
-    except asyncio.CancelledError:
-        raise
-    except Exception as error:
-        print("[MEO FISH ERROR]", error)
-
-
 async def run_meo_harvest(chat_id):
     try:
         sent = await client.send_message(chat_id, "پیشی")
